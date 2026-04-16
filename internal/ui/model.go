@@ -91,7 +91,7 @@ func New(options Options) Model {
 		displayTimeout: timeout,
 		autoClose:      options.AutoClose,
 		status:         statusReady,
-		message:        "Ready. Press Space/r to listen, / to type, p to pin.",
+		message:        "Ready.",
 		input:          input,
 	}
 }
@@ -193,7 +193,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, afterResult(m.displayTimeout, m.autoClose && !m.pinned)
 	case clearMsg:
 		m.status = statusReady
-		m.message = "Ready. Press Space/r to listen, / to type, p to pin."
+		m.message = "Ready."
 		m.result = resolver.Result{}
 		return m, nil
 	}
@@ -232,13 +232,22 @@ func (m Model) View() string {
 		b.WriteString(m.message)
 	}
 	b.WriteString("\n\n")
-	if m.autoClose && !m.pinned {
-		b.WriteString("auto-close on  ")
-	} else {
-		b.WriteString("pinned  ")
-	}
-	b.WriteString("Space/r listen  / type  a repeat  p pin  q close")
+	b.WriteString(renderFooter(m))
 	return box.Render(b.String())
+}
+
+func renderFooter(m Model) string {
+	var b strings.Builder
+	if m.status == statusResult || m.status == statusClarification || m.status == statusError {
+		if m.autoClose && !m.pinned {
+			b.WriteString("Result auto-closes unless pinned.\n")
+		} else {
+			b.WriteString("Pinned. Results stay open.\n")
+		}
+	}
+	b.WriteString("Space/r listen   / type\n")
+	b.WriteString("a repeat         p pin   q close")
+	return b.String()
 }
 
 func renderResult(result resolver.Result, keyStyle lipgloss.Style) string {

@@ -1,0 +1,13 @@
+# Keygoblin config
+
+display_timeout_ms = 7000
+auto_close_after_result = true
+
+# Voice is disabled until these commands are configured.
+# Use {audio} as the placeholder for the temp wav path.
+record_command = ""
+transcribe_command = ""
+
+ai_enabled = true
+openai_model = "gpt-4.1-mini"
+openai_base_url = "https://api.openai.com/v1/chat/completions"

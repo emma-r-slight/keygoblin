@@ -53,7 +53,8 @@ which whisper-cli
 ## Build
 
 ```sh
-cd /Users/emma/Projects/codex/keygoblin
+git clone https://github.com/emma-r-slight/keygoblin.git
+cd keygoblin
 go mod tidy
 go build -o bin/keygoblin ./cmd/keygoblin
 ```
@@ -68,6 +69,13 @@ Run a non-interactive lookup:
 
 ```sh
 ./bin/keygoblin --query "delete this line"
+```
+
+Install the binary somewhere tmux can find it:
+
+```sh
+mkdir -p ~/.local/bin
+go build -o ~/.local/bin/keygoblin ./cmd/keygoblin
 ```
 
 ## Controls
@@ -116,14 +124,14 @@ Current useful config:
 ```toml
 display_timeout_ms = 7000
 auto_close_after_result = true
-record_command = "ffmpeg -y -f avfoundation -i ':0' -t 5 -ar 16000 -ac 1 {audio}"
-transcribe_command = "whisper-cli -ng -m /Users/emma/.local/share/keygoblin/models/ggml-small.en.bin -f {audio} -nt -np"
+record_command = ""
+transcribe_command = ""
 ai_enabled = true
 openai_model = "gpt-4.1-mini"
 openai_base_url = "https://api.openai.com/v1/chat/completions"
 ```
 
-`{audio}` is replaced with a temporary WAV file path.
+Voice is disabled until `record_command` and `transcribe_command` are set. `{audio}` is replaced with a temporary WAV file path.
 
 ## Voice Setup
 
@@ -167,6 +175,13 @@ whisper-cli -ng \
 ```
 
 The `-ng` flag disables GPU use. It is currently the safest default on the tested M1 setup.
+
+Then add the working commands to `~/.config/keygoblin/config.toml`:
+
+```toml
+record_command = "ffmpeg -y -f avfoundation -i ':0' -t 5 -ar 16000 -ac 1 {audio}"
+transcribe_command = "whisper-cli -ng -m ~/.local/share/keygoblin/models/ggml-small.en.bin -f {audio} -nt -np"
+```
 
 ## Microphone Permissions On macOS
 
@@ -222,7 +237,7 @@ Your current tmux prefix is `Ctrl-a`.
 Add this to `~/.tmux.conf`:
 
 ```tmux
-bind-key G display-popup -E -h 60% -w 50% -x C -y C "/Users/emma/Projects/codex/keygoblin/bin/keygoblin"
+bind-key G display-popup -E -h 60% -w 50% -x C -y C "$HOME/.local/bin/keygoblin"
 ```
 
 Reload tmux:
@@ -243,7 +258,7 @@ Optional Neovim keymap:
 
 ```lua
 vim.keymap.set({ "n", "i", "v" }, "<leader>?", function()
-  vim.fn.system('tmux display-popup -E -h 60% -w 50% -x C -y C "/Users/emma/Projects/codex/keygoblin/bin/keygoblin"')
+  vim.fn.system('tmux display-popup -E -h 60% -w 50% -x C -y C "$HOME/.local/bin/keygoblin"')
 end, { desc = "Open keygoblin" })
 ```
 
@@ -319,4 +334,3 @@ Core packages:
 - `internal/ui`: Bubble Tea TUI.
 - `internal/transcribe`: external recorder/transcriber hooks.
 - `internal/state`: last result, history, and learning profile.
-

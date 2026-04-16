@@ -87,6 +87,39 @@ ffmpeg -f avfoundation -list_devices true -i ""
 
 If the microphone index is not `0`, update the `:0` value in `record_command`.
 
+## AI Fallback Config
+
+Local command lookup works without an API key. Advanced fallback needs `OPENAI_API_KEY` in the user's environment.
+
+Do not write API keys into `~/.config/keygoblin/config.toml` or commit them anywhere in the repo.
+
+For the current shell:
+
+```sh
+export OPENAI_API_KEY="your-api-key-here"
+```
+
+For future zsh sessions:
+
+```sh
+echo 'export OPENAI_API_KEY="your-api-key-here"' >> ~/.zshrc
+source ~/.zshrc
+```
+
+Verify:
+
+```sh
+echo "$OPENAI_API_KEY"
+```
+
+Ensure `~/.config/keygoblin/config.toml` contains:
+
+```toml
+ai_enabled = true
+openai_model = "gpt-4.1-mini"
+openai_base_url = "https://api.openai.com/v1/chat/completions"
+```
+
 ## tmux Setup
 
 Add this binding to `~/.tmux.conf` if it is not already present:
@@ -129,12 +162,14 @@ go build -o ~/.local/bin/keygoblin ./cmd/keygoblin
 ~/.local/bin/keygoblin --query "delete this line"
 tmux -V
 tmux source-file ~/.tmux.conf
+echo "$OPENAI_API_KEY"
 ```
 
 Confirm:
 
 - `~/.local/bin/keygoblin` exists and runs.
 - `~/.config/keygoblin/config.toml` exists.
+- `OPENAI_API_KEY` is present if the user wants AI fallback.
 - `~/.tmux.conf` contains the popup binding.
 - `tmux source-file ~/.tmux.conf` exits successfully.
 - The popup can be opened from an interactive tmux client.

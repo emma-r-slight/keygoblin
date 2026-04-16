@@ -216,16 +216,33 @@ ffmpeg -f avfoundation -list_devices true -i ""
 
 Local command lookup works without an API key.
 
-For AI fallback, set:
+For AI fallback, set `OPENAI_API_KEY` in the environment. Do not put the API key in `~/.config/keygoblin/config.toml`.
+
+Set it for the current shell:
 
 ```sh
-export OPENAI_API_KEY="..."
+export OPENAI_API_KEY="your-api-key-here"
 ```
 
 Add that export to your shell profile if you want it available every session:
 
 ```sh
-echo 'export OPENAI_API_KEY="..."' >> ~/.zshrc
+echo 'export OPENAI_API_KEY="your-api-key-here"' >> ~/.zshrc
+source ~/.zshrc
+```
+
+Verify the variable is visible:
+
+```sh
+echo "$OPENAI_API_KEY"
+```
+
+AI fallback also needs this in `~/.config/keygoblin/config.toml`:
+
+```toml
+ai_enabled = true
+openai_model = "gpt-4.1-mini"
+openai_base_url = "https://api.openai.com/v1/chat/completions"
 ```
 
 When no local command matches and no API key is set, `keygoblin` returns a clear fallback-not-configured message.

@@ -109,6 +109,15 @@ func (s *Store) UpdateProfile(concepts []string) error {
 	return s.saveProfile(profile)
 }
 
+func (s *Store) IntroSeen() bool {
+	_, err := os.Stat(s.introSeenPath())
+	return err == nil
+}
+
+func (s *Store) MarkIntroSeen() error {
+	return os.WriteFile(s.introSeenPath(), []byte("seen\n"), 0o644)
+}
+
 func (s *Store) profilePath() string {
 	return filepath.Join(s.dir, "user_profile.json")
 }
@@ -119,6 +128,10 @@ func (s *Store) lastResultPath() string {
 
 func (s *Store) historyPath() string {
 	return filepath.Join(s.dir, "command_history.jsonl")
+}
+
+func (s *Store) introSeenPath() string {
+	return filepath.Join(s.dir, "intro_seen")
 }
 
 func (s *Store) loadProfile() (Profile, error) {

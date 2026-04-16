@@ -45,6 +45,7 @@ const (
 type Model struct {
 	resolver       Resolver
 	transcriber    Transcriber
+	store          *state.Store
 	displayTimeout time.Duration
 	autoClose      bool
 	pinned         bool
@@ -103,18 +104,28 @@ func New(options Options) Model {
 	if timeout <= 0 {
 		timeout = 7 * time.Second
 	}
+	startStatus := statusIntro
+	startMessage := "waking the key goblin..."
+	if options.Store != nil && options.Store.IntroSeen() {
+		startStatus = statusReady
+		startMessage = "Ready. Press Space/r to listen, / to type, p to pin."
+	}
 	return Model{
 		resolver:       options.Resolver,
 		transcriber:    options.Transcriber,
+		store:          options.Store,
 		displayTimeout: timeout,
 		autoClose:      options.AutoClose,
-		status:         statusIntro,
-		message:        "waking the key goblin...",
+		status:         startStatus,
+		message:        startMessage,
 		input:          input,
 	}
 }
 
 func (m Model) Init() tea.Cmd {
+	if m.status != statusIntro {
+		return nil
+	}
 	return introTick(220 * time.Millisecond)
 }
 
@@ -233,6 +244,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		m.status = statusReady
 		m.message = "Ready. Press Space/r to listen, / to type, p to pin."
+		if m.store != nil {
+			_ = m.store.MarkIntroSeen()
+		}
 		return m, nil
 	}
 	return m, nil

@@ -32,7 +32,6 @@ type Options struct {
 type status string
 
 const (
-	statusIntro         status = "Intro"
 	statusReady         status = "Ready"
 	statusRecording     status = "Recording"
 	statusThinking      status = "Thinking"
@@ -45,7 +44,6 @@ const (
 type Model struct {
 	resolver       Resolver
 	transcriber    Transcriber
-	store          *state.Store
 	displayTimeout time.Duration
 	autoClose      bool
 	pinned         bool
@@ -53,7 +51,6 @@ type Model struct {
 	result         resolver.Result
 	message        string
 	input          textinput.Model
-	introFrame     int
 	width          int
 	height         int
 }
@@ -70,45 +67,13 @@ type resolvedMsg struct {
 
 type clearMsg struct{}
 
-type introPage struct {
-	art     string
-	message string
-}
-
-var introPages = []introPage{
-	{
-		art: `  ,      ,
- /(.-""-.)\
- |\  oo  /|
-  \  --  /
-   '.__.'`,
-		message: "I find the Vim keys for what you want to do.",
-	},
-	{
-		art: `  ,      ,
- /(.-""-.)\
- |\  OO  /|
-  \  --  /
-   '.__.'`,
-		message: "Press Space or r to speak. Press / to type instead.",
-	},
-	{
-		art: `  ,      ,
- /(.-""-.)\
- |\  ^^  /|
-  \  ==  /
-   '.__.'`,
-		message: "Press a to repeat the last answer. Press p to pin the popup.",
-	},
-	{
-		art: `  ,      ,
+const goblinHeader = `  ,      ,
  /(.-""-.)\
  |\  oo  /|
   \  \/  /
-   '.__.'`,
-		message: "Ready. Press n to start.",
-	},
-}
+   '.__.'
+
+I find the Vim keys for what you want to do.`
 
 func New(options Options) Model {
 	input := textinput.New()
@@ -120,21 +85,13 @@ func New(options Options) Model {
 	if timeout <= 0 {
 		timeout = 7 * time.Second
 	}
-	startStatus := statusIntro
-	startMessage := "waking the key goblin..."
-	if options.Store != nil && options.Store.IntroSeen() {
-		startStatus = statusReady
-		startMessage = "Ready. Press Space/r to listen, / to type, p to pin."
-	}
 	return Model{
 		resolver:       options.Resolver,
 		transcriber:    options.Transcriber,
-		store:          options.Store,
 		displayTimeout: timeout,
 		autoClose:      options.AutoClose,
-		status:         startStatus,
-		message:        startMessage,
-		introFrame:     0,
+		status:         statusReady,
+		message:        "Ready. Press Space/r to listen, / to type, p to pin.",
 		input:          input,
 	}
 }
@@ -153,16 +110,6 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return m, nil
 	case tea.KeyMsg:
-		if m.status == statusIntro {
-			switch msg.String() {
-			case "ctrl+c", "q", "esc":
-				return m, tea.Quit
-			case " ", "enter", "n", "right":
-				return m.advanceIntro(), nil
-			}
-			return m, nil
-		}
-
 		if m.status == statusTextInput {
 			switch msg.String() {
 			case "esc":
@@ -253,19 +200,6 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-func (m Model) advanceIntro() Model {
-	m.introFrame++
-	if m.introFrame < len(introPages) {
-		return m
-	}
-	m.status = statusReady
-	m.message = "Ready. Press Space/r to listen, / to type, p to pin."
-	if m.store != nil {
-		_ = m.store.MarkIntroSeen()
-	}
-	return m
-}
-
 func (m Model) View() string {
 	titleStyle := lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("14"))
 	statusStyle := lipgloss.NewStyle().Foreground(lipgloss.Color("11"))
@@ -278,10 +212,10 @@ func (m Model) View() string {
 	b.WriteString("\n")
 	b.WriteString(statusStyle.Render(string(m.status)))
 	b.WriteString("\n\n")
+	b.WriteString(goblinHeader)
+	b.WriteString("\n\n")
 
 	switch m.status {
-	case statusIntro:
-		b.WriteString(renderIntro(m))
 	case statusTextInput:
 		b.WriteString(m.message)
 		b.WriteString("\n\n")
@@ -298,10 +232,6 @@ func (m Model) View() string {
 		b.WriteString(m.message)
 	}
 	b.WriteString("\n\n")
-	if m.status == statusIntro {
-		b.WriteString("n next  Enter next  q close")
-		return box.Render(b.String())
-	}
 	if m.autoClose && !m.pinned {
 		b.WriteString("auto-close on  ")
 	} else {
@@ -309,14 +239,6 @@ func (m Model) View() string {
 	}
 	b.WriteString("Space/r listen  / type  a repeat  p pin  q close")
 	return box.Render(b.String())
-}
-
-func renderIntro(m Model) string {
-	if m.introFrame < len(introPages) {
-		page := introPages[m.introFrame]
-		return page.art + "\n\n" + page.message
-	}
-	return "keygoblin is ready\n\nReady."
 }
 
 func renderResult(result resolver.Result, keyStyle lipgloss.Style) string {

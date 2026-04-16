@@ -69,29 +69,45 @@ type resolvedMsg struct {
 }
 
 type clearMsg struct{}
-type introStepMsg struct{}
 
-var introFrames = []string{
-	`  ,      ,
+type introPage struct {
+	art     string
+	message string
+}
+
+var introPages = []introPage{
+	{
+		art: `  ,      ,
  /(.-""-.)\
  |\  oo  /|
   \  --  /
    '.__.'`,
-	`  ,      ,
+		message: "I find the Vim keys for what you want to do.",
+	},
+	{
+		art: `  ,      ,
  /(.-""-.)\
  |\  OO  /|
   \  --  /
    '.__.'`,
-	`  ,      ,
+		message: "Press Space or r to speak. Press / to type instead.",
+	},
+	{
+		art: `  ,      ,
  /(.-""-.)\
  |\  ^^  /|
   \  ==  /
    '.__.'`,
-	`  ,      ,
+		message: "Press a to repeat the last answer. Press p to pin the popup.",
+	},
+	{
+		art: `  ,      ,
  /(.-""-.)\
  |\  oo  /|
   \  \/  /
    '.__.'`,
+		message: "Ready. Press n to start.",
+	},
 }
 
 func New(options Options) Model {
@@ -118,15 +134,13 @@ func New(options Options) Model {
 		autoClose:      options.AutoClose,
 		status:         startStatus,
 		message:        startMessage,
+		introFrame:     0,
 		input:          input,
 	}
 }
 
 func (m Model) Init() tea.Cmd {
-	if m.status != statusIntro {
-		return nil
-	}
-	return introTick(220 * time.Millisecond)
+	return nil
 }
 
 func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
@@ -143,6 +157,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			switch msg.String() {
 			case "ctrl+c", "q", "esc":
 				return m, tea.Quit
+			case " ", "enter", "n", "right":
+				return m.advanceIntro(), nil
 			}
 			return m, nil
 		}
@@ -233,23 +249,21 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.message = "Ready. Press Space/r to listen, / to type, p to pin."
 		m.result = resolver.Result{}
 		return m, nil
-	case introStepMsg:
-		m.introFrame++
-		if m.introFrame < len(introFrames) {
-			return m, introTick(220 * time.Millisecond)
-		}
-		if m.introFrame == len(introFrames) {
-			m.message = "Space/r listen  / type  a repeat  p pin  q close"
-			return m, introTick(1300 * time.Millisecond)
-		}
-		m.status = statusReady
-		m.message = "Ready. Press Space/r to listen, / to type, p to pin."
-		if m.store != nil {
-			_ = m.store.MarkIntroSeen()
-		}
-		return m, nil
 	}
 	return m, nil
+}
+
+func (m Model) advanceIntro() Model {
+	m.introFrame++
+	if m.introFrame < len(introPages) {
+		return m
+	}
+	m.status = statusReady
+	m.message = "Ready. Press Space/r to listen, / to type, p to pin."
+	if m.store != nil {
+		_ = m.store.MarkIntroSeen()
+	}
+	return m
 }
 
 func (m Model) View() string {
@@ -285,7 +299,7 @@ func (m Model) View() string {
 	}
 	b.WriteString("\n\n")
 	if m.status == statusIntro {
-		b.WriteString("q close")
+		b.WriteString("n next  Enter next  q close")
 		return box.Render(b.String())
 	}
 	if m.autoClose && !m.pinned {
@@ -298,10 +312,11 @@ func (m Model) View() string {
 }
 
 func renderIntro(m Model) string {
-	if m.introFrame < len(introFrames) {
-		return introFrames[m.introFrame] + "\n\n" + m.message
+	if m.introFrame < len(introPages) {
+		page := introPages[m.introFrame]
+		return page.art + "\n\n" + page.message
 	}
-	return "keygoblin is ready\n\n" + m.message
+	return "keygoblin is ready\n\nReady."
 }
 
 func renderResult(result resolver.Result, keyStyle lipgloss.Style) string {
@@ -353,12 +368,6 @@ func resolveCmd(res Resolver, transcript string) tea.Cmd {
 func clearAfter(duration time.Duration) tea.Cmd {
 	return tea.Tick(duration, func(time.Time) tea.Msg {
 		return clearMsg{}
-	})
-}
-
-func introTick(duration time.Duration) tea.Cmd {
-	return tea.Tick(duration, func(time.Time) tea.Msg {
-		return introStepMsg{}
 	})
 }
 
